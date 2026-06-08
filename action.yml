@@ -1,0 +1,73 @@
+# Memlin In-runner scan — runs the Memlin code-graph analyzers inside your
+# GitHub-hosted runner and posts the structural graph to Memlin.
+#
+# The point: your source code never leaves your runner. The Action computes
+# the map (paths, names, calls, imports, table refs, topics) and POSTs that
+# map to https://memlin.ai/api/scanner/graph. Memlin authenticates the post
+# via GitHub Actions OIDC — no Memlin secret to manage.
+#
+# To use:
+#
+#   # .github/workflows/memlin-scan.yml
+#   name: Memlin scan
+#   on:
+#     push:
+#     workflow_dispatch:
+#   jobs:
+#     scan:
+#       runs-on: ubuntu-latest
+#       permissions:
+#         contents: read
+#         id-token: write   # required to mint the OIDC token
+#       steps:
+#         - uses: actions/checkout@v4
+#         - uses: memlin-ai/scan-action@v1
+#
+# Then set this repo's Scan mode to "In-runner" in Memlin.
+
+name: 'Memlin scan'
+description: 'Build a structural code graph and post it to Memlin. Source stays in your runner.'
+author: 'Memlin'
+branding:
+  icon: 'git-branch'
+  color: 'purple'
+
+inputs:
+  endpoint:
+    description: 'Memlin webhook endpoint (override for self-hosted or staging). Default: https://memlin.ai/api/scanner/graph'
+    required: false
+    default: 'https://memlin.ai/api/scanner/graph'
+  audience:
+    description: 'OIDC audience requested. Must match the value Memlin verifies. Default: memlin'
+    required: false
+    default: 'memlin'
+  workspace:
+    description: 'Directory to scan. Default: ${{ github.workspace }}'
+    required: false
+    default: ''
+  fail-on-network-error:
+    description: 'Fail the workflow if the POST to Memlin fails. Default: true.'
+    required: false
+    default: 'true'
+  anthropic-api-key:
+    description: |
+      OPTIONAL. Your Anthropic API key — when provided, each function's short
+      excerpt is sent from THIS runner directly to Anthropic for a one-line
+      summary; Memlin never sees the excerpt. Per Anthropic's commercial
+      terms, API inputs are not used for training. Omit to ship a structural
+      map (names + relationships) with no summary. Pass via secrets, e.g.
+      `anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}`.
+    required: false
+    default: ''
+
+outputs:
+  scan_run_id:
+    description: 'The Memlin scan_runs.id created for this scan.'
+  nodes_persisted:
+    description: 'How many code_nodes Memlin accepted.'
+  edges_persisted:
+    description: 'How many code_edges Memlin accepted.'
+
+runs:
+  using: 'node20'
+  main: 'dist/index.js'
